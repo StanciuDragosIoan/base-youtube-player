@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube Player Grid</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0f0f0f;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh;
+      padding: 28px 24px 48px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 20px;
+    }
+
+    h1 span { color: #ff0000; }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    #urlInput {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 8px;
+      border: 1.5px solid #2a2a2a;
+      background: #1a1a1a;
+      color: #fff;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    #urlInput:focus { border-color: #ff0000; }
+    #urlInput::placeholder { color: #555; }
+
+    .add-btn {
+      padding: 12px 22px;
+      background: #ff0000;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+
+    .add-btn:hover { background: #cc0000; }
+    .add-btn:active { background: #aa0000; }
+
+    .error {
+      min-height: 22px;
+      color: #ff5555;
+      font-size: 0.83rem;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    /* Grid */
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 20px;
+    }
+
+    /* Empty state */
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 80px 0;
+      color: #444;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .empty-state svg { margin: 0 auto 14px; }
+    .empty-state p { font-size: 0.95rem; }
+
+    /* Card */
+
+    .card {
+      background: #181818;
+      border: 1px solid #252525;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .video-wrapper {
+      position: relative;
+      width: 100%;
+      padding-top: 56.25%; /* 16:9 */
+      background: #000;
+      flex-shrink: 0;
+    }
+
+    .video-wrapper > div {
+      position: absolute;
+      inset: 0;
+    }
+
+    .video-wrapper iframe {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Controls bar */
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+    }
+
+    .ctrl-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s, color 0.15s;
+      line-height: 0;
+    }
+
+    .play-btn {
+      background: #ff0000;
+      color: #fff;
+    }
+    .play-btn:hover { background: #cc0000; }
+
+    .repeat-btn {
+      background: #252525;
+      color: #888;
+    }
+    .repeat-btn:hover { background: #2e2e2e; color: #ccc; }
+    .repeat-btn.on { background: #1a3a1a; color: #4caf50; }
+
+    .remove-btn {
+      margin-left: auto;
+      background: #252525;
+      color: #888;
+    }
+    .remove-btn:hover { background: #3a1515; color: #ff5555; }
+
+    .video-title {
+      flex: 1;
+      font-size: 0.78rem;
+      color: #999;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    svg { display: block; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>YouTube <span>Player</span></h1>
+  <div class="input-row">
+    <input id="urlInput" type="text" placeholder="Paste a YouTube URL and press Enter or Add…" autocomplete="off" spellcheck="false" />
+    <button class="add-btn" onclick="addVideo()">Add</button>
+  </div>
+  <div class="error" id="errorMsg"></div>
+</header>
+
+<div class="grid" id="grid">
+  <div class="empty-state" id="emptyState">
+    <svg width="56" height="56" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M21.58 7.19c-.23-.86-.91-1.54-1.77-1.77C18.25 5 12 5 12 5s-6.25 0-7.81.42c-.86.23-1.54.91-1.77 1.77C2 8.75 2 12 2 12s0 3.25.42 4.81c.23.86.91 1.54 1.77 1.77C5.75 19 12 19 12 19s6.25 0 7.81-.42c.86-.23 1.54-.91 1.77-1.77C22 15.25 22 12 22 12s0-3.25-.42-4.81zM10 15V9l5.2 3-5.2 3z"/>
+    </svg>
+    <p>Paste a YouTube URL above to add a video</p>
+  </div>
+</div>
+
+<script>
+  // ── YouTube IFrame API bootstrap ──────────────────────────────────────────
+
+  (function () {
+    var s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(s);
+  })();
+
+  var ytReady = false;
+  var pending = [];
+
+  window.onYouTubeIframeAPIReady = function () {
+    ytReady = true;
+    pending.forEach(function (fn) { fn(); });
+    pending = [];
+  };
+
+  // ── State ─────────────────────────────────────────────────────────────────
+
+  var players = {};   // id -> { yt: YTPlayer, repeat: bool, playing: bool, videoId: str }
+  var counter = 0;
+  var videoList = [];  // ordered array of YouTube video IDs persisted to localStorage
+
+  function saveToStorage() {
+    try { localStorage.setItem('yt-player-list', JSON.stringify(videoList)); } catch (e) {}
+  }
+
+  function loadFromStorage() {
+    try {
+      var saved = JSON.parse(localStorage.getItem('yt-player-list') || '[]');
+      if (Array.isArray(saved)) saved.forEach(function (vid) { createCard(vid); });
+    } catch (e) {}
+  }
+
+  // ── URL parsing ───────────────────────────────────────────────────────────
+
+  function extractVideoId(raw) {
+    var url = raw.trim();
+    var patterns = [
+      /[?&]v=([a-zA-Z0-9_-]{11})/,
+      /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+      /\/embed\/([a-zA-Z0-9_-]{11})/,
+      /\/shorts\/([a-zA-Z0-9_-]{11})/,
+      /\/v\/([a-zA-Z0-9_-]{11})/,
+    ];
+    for (var i = 0; i < patterns.length; i++) {
+      var m = url.match(patterns[i]);
+      if (m) return m[1];
+    }
+    // bare 11-char ID
+    if (/^[a-zA-Z0-9_-]{11}$/.test(url)) return url;
+    return null;
+  }
+
+  // ── Add video ─────────────────────────────────────────────────────────────
+
+  function addVideo() {
+    var input = document.getElementById('urlInput');
+    var errorEl = document.getElementById('errorMsg');
+    var url = input.value.trim();
+
+    errorEl.textContent = '';
+    if (!url) { errorEl.textContent = 'Please paste a YouTube URL first.'; return; }
+
+    var videoId = extractVideoId(url);
+    if (!videoId) { errorEl.textContent = 'Could not find a video ID in that URL.'; return; }
+
+    createCard(videoId);
+    input.value = '';
+    input.focus();
+  }
+
+  document.getElementById('urlInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') addVideo();
+  });
+
+  // ── Create card ───────────────────────────────────────────────────────────
+
+  function createCard(videoId) {
+    var id = 'yt' + (++counter);
+    var grid = document.getElementById('grid');
+
+    var empty = document.getElementById('emptyState');
+    if (empty) empty.remove();
+
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'card-' + id;
+    card.innerHTML =
+      '<div class="video-wrapper"><div id="' + id + '"></div></div>' +
+      '<div class="controls">' +
+        '<button class="ctrl-btn play-btn" id="pp-' + id + '" onclick="togglePlay(\'' + id + '\')" title="Play / Pause">' + iconPlay() + '</button>' +
+        '<button class="ctrl-btn repeat-btn" id="rp-' + id + '" onclick="toggleRepeat(\'' + id + '\')" title="Repeat: Off">' + iconRepeat() + '</button>' +
+        '<span class="video-title" id="ttl-' + id + '">Loading…</span>' +
+        '<button class="ctrl-btn remove-btn" onclick="removeCard(\'' + id + '\')" title="Remove">' + iconClose() + '</button>' +
+      '</div>';
+
+    grid.appendChild(card);
+    players[id] = { yt: null, repeat: false, playing: false, videoId: videoId };
+    videoList.push(videoId);
+    saveToStorage();
+
+    function init() {
+      players[id].yt = new YT.Player(id, {
+        videoId: videoId,
+        playerVars: { rel: 0, modestbranding: 1, enablejsapi: 1 },
+        events: {
+          onReady: function (e) {
+            var data = e.target.getVideoData();
+            var el = document.getElementById('ttl-' + id);
+            if (el) el.textContent = data.title || videoId;
+          },
+          onStateChange: function (e) { handleStateChange(id, e.data); },
+        },
+      });
+    }
+
+    if (ytReady) init();
+    else pending.push(init);
+  }
+
+  // ── Player event handling ─────────────────────────────────────────────────
+
+  function handleStateChange(id, state) {
+    var p = players[id];
+    if (!p) return;
+    // 0=ENDED 1=PLAYING 2=PAUSED
+    if (state === 1) {
+      p.playing = true;
+      setPlayBtn(id, true);
+    } else if (state === 2) {
+      p.playing = false;
+      setPlayBtn(id, false);
+    } else if (state === 0) {
+      if (p.repeat) {
+        p.yt.seekTo(0);
+        p.yt.playVideo();
+      } else {
+        p.playing = false;
+        setPlayBtn(id, false);
+      }
+    }
+  }
+
+  // ── Controls ──────────────────────────────────────────────────────────────
+
+  function togglePlay(id) {
+    var p = players[id];
+    if (!p || !p.yt) return;
+    if (p.playing) p.yt.pauseVideo();
+    else p.yt.playVideo();
+  }
+
+  function toggleRepeat(id) {
+    var p = players[id];
+    if (!p) return;
+    p.repeat = !p.repeat;
+    var btn = document.getElementById('rp-' + id);
+    if (!btn) return;
+    btn.classList.toggle('on', p.repeat);
+    btn.title = p.repeat ? 'Repeat: On' : 'Repeat: Off';
+  }
+
+  function removeCard(id) {
+    var p = players[id];
+    if (p && p.yt) { try { p.yt.destroy(); } catch (e) {} }
+    if (p && p.videoId) {
+      var idx = videoList.indexOf(p.videoId);
+      if (idx !== -1) videoList.splice(idx, 1);
+      saveToStorage();
+    }
+    delete players[id];
+    var card = document.getElementById('card-' + id);
+    if (card) card.remove();
+
+    var grid = document.getElementById('grid');
+    if (!grid.querySelector('.card')) {
+      var div = document.createElement('div');
+      div.className = 'empty-state';
+      div.id = 'emptyState';
+      div.innerHTML =
+        '<svg width="56" height="56" viewBox="0 0 24 24" fill="currentColor">' +
+          '<path d="M21.58 7.19c-.23-.86-.91-1.54-1.77-1.77C18.25 5 12 5 12 5s-6.25 0-7.81.42c-.86.23-1.54.91-1.77 1.77C2 8.75 2 12 2 12s0 3.25.42 4.81c.23.86.91 1.54 1.77 1.77C5.75 19 12 19 12 19s6.25 0 7.81-.42c.86-.23 1.54-.91 1.77-1.77C22 15.25 22 12 22 12s0-3.25-.42-4.81zM10 15V9l5.2 3-5.2 3z"/>' +
+        '</svg>' +
+        '<p>Paste a YouTube URL above to add a video</p>';
+      grid.appendChild(div);
+    }
+  }
+
+  // ── UI helpers ────────────────────────────────────────────────────────────
+
+  function setPlayBtn(id, playing) {
+    var btn = document.getElementById('pp-' + id);
+    if (btn) btn.innerHTML = playing ? iconPause() : iconPlay();
+  }
+
+  function iconPlay() {
+    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+  }
+  function iconPause() {
+    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+  }
+  function iconRepeat() {
+    return '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>';
+  }
+  function iconClose() {
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
+  }
+
+  loadFromStorage();
+</script>
+
+</body>
+</html>
